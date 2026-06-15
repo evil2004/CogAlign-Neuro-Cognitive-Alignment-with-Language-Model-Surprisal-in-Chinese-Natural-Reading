@@ -1,0 +1,4 @@
+pool_size,top1,top5,mrr,model,split,n_queries,requested_pool_size,median_effective_pool_size
+7,0.3,0.8666666666666667,0.4812698412698413,EEG_handcrafted_ridge,test,30,10,7.0
+7,0.3,0.8666666666666667,0.4812698412698413,EEG_handcrafted_ridge,test,30,50,7.0
+7,0.3,0.8666666666666667,0.4812698412698413,EEG_handcrafted_ridge,test,30,100,7.0

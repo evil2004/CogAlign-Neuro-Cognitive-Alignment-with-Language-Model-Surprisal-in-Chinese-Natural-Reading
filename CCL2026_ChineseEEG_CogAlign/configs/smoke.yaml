@@ -1,0 +1,11 @@
+run_name: smoke_cogalign_eye
+mode: smoke
+subjects: [sub-04, sub-05]
+books: [LittlePrince, GarnettDream]
+max_items_per_book: 70
+max_samples_per_split: 128
+epochs_stage1: 1
+epochs_stage2: 1
+batch_size: 16
+eye_source: rar
+bootstrap_iters: 10

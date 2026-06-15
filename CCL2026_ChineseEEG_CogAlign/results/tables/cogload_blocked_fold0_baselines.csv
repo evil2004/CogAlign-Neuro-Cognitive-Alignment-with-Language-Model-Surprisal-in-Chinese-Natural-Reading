@@ -1,0 +1,10 @@
+model,category,split,macro_f1,balanced_accuracy,roc_auc_ovr_macro,pr_auc_macro,n_test,notes
+chance_majority,baseline,test,0.17322553586407527,0.3333333333333333,0.5,0.3333333333333333,13824,"predict train majority class 2; prior=[0.333, 0.333, 0.333]"
+eeg_handcrafted_logreg,baseline,test,0.3257084170042046,0.33673952899830867,0.5010643530876401,0.33680702644476596,13824,35 handcrafted EEG features; StandardScaler+LogReg
+CogAlignLoad_eeg_only,deep_model,test,0.303736280928053,0.3379854525124737,0.5141781112980323,0.34668762483496024,13824,deep EEG-only; early stop val_cogload_macro_f1
+CogAlignLoad_eye_only,deep_model,test,0.34766025864436917,0.3565617674648614,0.5249058803952299,0.35310020289763955,13824,deep Eye-only; early stop val_cogload_macro_f1
+CogAlignLoad_fusion,deep_model,test,0.2692539155247116,0.343338561012519,0.5281067391326806,0.354635394801801,13824,deep EEG+Eye fusion; early stop val_cogload_macro_f1
+label_shuffled_control,control,test,0.33321198335737634,0.3356048596926668,0.4988306490242144,0.33385955009718876,13824,train labels permuted; expected ~chance
+shuffled_eeg_control,control,test,0.32917787983734276,0.33359917025474733,0.5019649477766819,0.3345303186088365,13824,EEG epochs permuted within split; expected ~chance
+duration_only_audit,leakage_audit,test,0.23089799936483005,0.31806970043230337,0.4923420487174099,0.33738485124745493,13824,dur-only logistic; MUST be ~chance by design (forbidden input)
+length_only_audit,leakage_audit,test,0.3343773241981671,0.34335864594716337,0.5067655562271551,0.34799534825962875,13824,n_char-only logistic; MUST be ~chance by design (forbidden input)

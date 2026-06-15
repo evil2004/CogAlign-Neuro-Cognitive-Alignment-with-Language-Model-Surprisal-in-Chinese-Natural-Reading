@@ -1,0 +1,257 @@
+\documentclass[twoside,final,1p,times]{elsarticle}
+\usepackage{amsmath}
+\usepackage{subfigure}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{fancyhdr}
+\usepackage{color}
+\usepackage{graphicx}
+\journal{Data Intelligence}
+
+\pagestyle{fancy}
+\newcommand\shorttitle{\textcolor[RGB]{20,180,190}{Data Intelligence}}
+\fancyhf{}
+\renewcommand{\headrule}{{\textcolor[RGB]{20,180,190}{\rule{\textwidth}{1pt}}}}
+\renewcommand\footrulewidth{0pt}
+\fancyfoot[L]{
+\ifodd\value{page}
+  \big\shorttitle
+\fi}
+\fancyfoot[R]{\textcolor[RGB]{20,180,190}\thepage\ifodd\value{page}\else\hfill\big\shorttitle\fi}
+\setlength{\footskip}{25mm}
+
+\fancyhead[L]{Decoding LLM Surprisal from EEG and Eye Movements}
+\newcommand{\figureplaceholder}[2]{%
+\setlength{\fboxsep}{6pt}%
+\fbox{\begin{minipage}[c][#2][c]{0.92\textwidth}
+\centering
+\textbf{Figure placeholder}\\[4pt]
+\small #1
+\end{minipage}}%
+}
+
+\begin{document}
+\begin{frontmatter}
+\title{Decoding LLM Surprisal from EEG and Eye Movements during Chinese Natural Reading}
+
+\author{Anonymous CCL 2026 Submission}
+\address{Omitted for double-blind review}
+
+\begin{abstract}
+Human language comprehension is shaped by contextual expectation: less predictable text is typically harder to process. This paper asks whether neural and oculomotor signals recorded during Chinese natural reading encode predictability as quantified by a language model. We present an anonymous CogAlign study on ChineseEEG, a 10-participant corpus with simultaneous 128-channel EEG, eye tracking, and row-level Chinese text embeddings. For each displayed text row, we compute mean token surprisal under a frozen Chinese causal language model, then train EEG-only, Eye-only, and EEG+Eye models to predict this target under item-disjoint blocked splits. The model never receives subject identity, book, run, row index, text length, raw duration, raw text, or the surprisal label as input; all text items are disjoint across train, validation, and test. In 7-fold blocked cross-validation, EEG-only reaches Spearman $\rho=0.192\pm0.031$ and EEG+Eye fusion reaches $\rho=0.192\pm0.030$, with positive correlations in every fold and tercile macro-F1 near 0.39 versus 0.33 chance. A controlled fold-0 run shows fusion $\rho=0.238$ (95\% CI [0.205, 0.268]), significantly above shuffled-EEG and label-shuffled controls after Holm correction, and the effect remains after partialling out row length and reading duration ($\rho=0.188$). A strict exact-row EEG/Eye-to-Text identity retrieval task remains near chance and is reported only as a negative control. These results provide modest but reproducible evidence that Chinese natural-reading EEG, with limited complementary eye-movement information, tracks LLM-derived predictability under a strict no-leakage protocol.
+\end{abstract}
+
+\begin{keyword}
+Chinese natural reading; EEG; eye tracking; surprisal; language model; human--AI alignment
+\end{keyword}
+
+\end{frontmatter}
+
+\section{Introduction}
+Predictive processing is a central account of human language comprehension. In surprisal theory, processing cost increases when a word or phrase has low conditional probability in its context \cite{hale2001,levy2008}. This expectation-based view has been linked to eye-movement measures and to neural responses such as N400-like effects, but most computational work has focused on English or on word-level designs with limited multimodal natural-reading evidence.
+
+Chinese natural reading provides a demanding test bed for human--language-model alignment. Chinese text does not mark word boundaries with spaces, and the available high-density neuro-cognitive corpora are much smaller than web-scale NLP benchmarks. The ChineseEEG dataset \cite{mou2024} addresses this gap by providing 128-channel EEG, eye tracking, row-level Chinese text, and BERT-base-Chinese embeddings for 10 participants silently reading two Chinese novels. This setting allows us to ask a language-cognition question that is directly relevant to computational linguistics: do human brain and eye signals track the predictability assigned by a language model to the text currently being read?
+
+We study this question with CogAlign, an EEG/Eye/Text framework that encodes EEG epochs and eye-movement features into a shared neuro-cognitive representation. Earlier exact-row EEG/Eye-to-Text alignment under strict item-disjoint splits was close to chance; therefore, we do not present text identity retrieval as the main contribution. Instead, we use the text side only to define a cognitively meaningful target: row-level surprisal under a frozen Chinese causal language model. The predictive branch consumes EEG and eye features only, while all target construction, standardization, early stopping, and thresholding obey train/validation/test separation.
+
+The main contributions are:
+
+\begin{itemize}
+  \item We formulate row-level LLM surprisal decoding as a leakage-controlled Chinese natural-reading task linking computational predictability with human neuro-cognitive signals.
+  \item We evaluate EEG-only, Eye-only, and EEG+Eye fusion models under 7-fold item-disjoint blocked cross-validation, with all text items held out by contiguous reading-order blocks.
+  \item We provide strict controls: shuffled EEG, label-shuffled targets, row-length and duration audits, partial-correlation analysis, and a near-chance exact-row retrieval negative control.
+  \item We provide a paper-ready reproducible experimental trace in the project artifacts, including metrics, split audits, significance tables, and interpretability summaries.
+\end{itemize}
+
+\section{Related Work}
+
+\subsection{Surprisal and language processing}
+Surprisal formalizes the processing cost of a linguistic unit as negative log conditional probability in context \cite{hale2001,levy2008}. Modern language models provide practical estimators of such contextual probability, enabling computational tests of whether human comprehension difficulty follows model-derived predictability. Our work follows this line but uses a Chinese natural-reading corpus and predicts row-level language-model surprisal from EEG and eye signals, rather than using the language model as an input feature to the evaluated neuro-cognitive regressor.
+
+\subsection{EEG, eye tracking, and natural reading corpora}
+Multimodal reading corpora such as ZuCo \cite{hollenstein2018} have enabled studies of sentence reading with simultaneous EEG and eye tracking, mostly in English. ChineseEEG \cite{mou2024} offers a complementary Chinese resource: 10 participants, long-form silent reading, high-density EEG, simultaneous eye tracking, and row-level text embeddings. The dataset is distributed in BIDS-compatible form, building on standards for EEG-BIDS and MNE-BIDS \cite{pernet2019,appelhoff2019}. We use its row-level presentation units as the atomic samples, because they are directly aligned with ROWS/ROWE events and eye-tracking intervals.
+
+\subsection{Brain--language-model alignment}
+Recent EEG-to-text and neuro-semantic alignment studies often optimize text identity, retrieval, or generation objectives. Such objectives are attractive but can be fragile under strict item-disjoint evaluation, especially when rows are short and repeated across participants. In our preliminary exact-row alignment experiment, even exact-length hard-negative retrieval remained near chance. We therefore use identity retrieval as a negative control and focus on a target with direct cognitive interpretation: language-model surprisal.
+
+\section{Problem Formulation}
+
+Let each sample correspond to one displayed Chinese text row read by one participant. A sample contains an EEG epoch $X^{eeg}_i \in \mathbb{R}^{128 \times 128}$, a vector of eye-movement features $x^{eye}_i$, row metadata used only for splitting and auditing, and the row text $r_i$. The model input is restricted to $X^{eeg}_i$ and $x^{eye}_i$.
+
+For each unique row in a reading sequence, we compute row surprisal with a frozen Chinese causal language model:
+
+\begin{equation}
+s(r_i) = \frac{1}{|T_i|}\sum_{t \in T_i} -\log p_{\theta}(t \mid C_i, T_{i,<t}),
+\end{equation}
+
+where $T_i$ is the token sequence of the current row and $C_i$ is the preceding reading context within the same book/run sequence. In the experiments, the causal model is \texttt{uer/gpt2-chinese-cluecorpussmall}; the implementation caches the model name, scoring method, and context-token setting.
+
+The main task is to learn a function $f(X^{eeg}_i,x^{eye}_i)$ whose prediction is rank-correlated with $s(r_i)$ on unseen text items. We report Spearman correlation as the primary metric, Pearson correlation as a secondary metric, and low/medium/high surprisal tercile macro-F1 as an auxiliary classification view. Tercile thresholds and target standardization are fit on training items only.
+
+\section{The Proposed Approach}
+
+\subsection{Leakage-controlled sample construction}
+We construct item identifiers from book, run, row index, and text content, and assign all participant repetitions of the same item to the same split. The main protocol uses 7 contiguous reading-order blocks per book. For fold $k$, block $k$ is test, block $k+1$ is validation, and all remaining blocks are training. This produces item-disjoint train/validation/test partitions and preserves local reading order within blocks.
+
+The leakage policy forbids the predictive branch from receiving subject id, book/session id, run id, row index, item id, raw text, BERT embedding, row length, raw reading duration, eye sample count, or the surprisal label. Eye features are standardized with training statistics only and then transformed for validation/test. Text and BERT embeddings are used only for target construction, representation warm-up, or analysis; the surprisal regression heads consume neuro-cognitive embeddings only. Figure~\ref{fig:model} summarizes the full task and model design.
+
+\begin{figure}[t]
+\centering
+\figureplaceholder{Draw plan: left block = ChineseEEG row sample with EEG epoch, eye stream, displayed text row, and item-disjoint split fence; top text-only branch = frozen Chinese causal LM computes row surprisal target and frozen BERT projection for optional warm-up, with a red "label only, no model input" barrier; lower model branch = EEG encoder, Eye encoder, confidence-gated fusion, subject-adversarial nuisance head, and surprisal regression heads for EEG-only, Eye-only, and fusion; right block = outputs and controls: Spearman/Pearson, tercile macro-F1, shuffled EEG, label shuffle, length/duration audits, exact-row retrieval negative control. Use solid arrows for model inputs and dashed arrows for label/analysis-only text signals.}{0.30\textheight}
+\caption{Planned method/model overview for CogAlign surprisal decoding. The key visual message is that text and language-model scores define the target, while the evaluated predictor receives only EEG and eye-derived inputs under item-disjoint blocked splits.}
+\label{fig:model}
+\end{figure}
+
+\subsection{Neuro-cognitive encoders}
+The EEG encoder applies channel attention to a 128-channel row epoch, followed by depthwise temporal convolution, pointwise projection, batch normalization, GELU activations, and a one-layer Transformer encoder. The output is a 128-dimensional EEG embedding. The Eye encoder is a two-layer MLP over nine leak-free features: fixation rate, mean fixation duration, saccade rate, regression rate, gaze dispersion, mean pupil, pupil slope, pupil variability, and valid ratio. It also estimates an eye-confidence scalar.
+
+The fusion module combines EEG and Eye embeddings with a learned confidence gate:
+\begin{equation}
+z^{fused}_i = g_i z^{eeg}_i + (1-g_i)z^{eye}_i.
+\end{equation}
+For unimodal variants, the unused modality is zeroed and the fused representation reduces to the active branch. A subject-adversarial head with gradient reversal is trained as a nuisance-removal objective, never as a predictive feature.
+
+\subsection{Training objective}
+The main regression heads predict continuous surprisal from EEG-only, Eye-only, and fused embeddings. Training minimizes masked mean squared error on valid target rows, with a lightweight stage-1 contrastive warm-up between neuro embeddings and frozen text projections. Early stopping monitors validation Spearman correlation and restores the best checkpoint. The exact-row pair scorer remains in the codebase for the negative-control identity task but is not the main objective.
+
+\section{Experiments and Analysis}
+
+\subsection{Dataset and setup}
+We use ChineseEEG / OpenNeuro ds004952 \cite{mou2024}. The local data description reports 10 right-handed participants aged 18--24, silently reading \textit{The Little Prince} and \textit{Garnett Dream}; the presented row units contain no more than 10 Chinese characters. EEG comes from the 0.5--30 Hz filtered derivatives, segmented by ROWS/ROWE events and resampled to 128 time samples per row. Eye features are parsed from Tobii G3 gaze streams and aligned to the same row intervals.
+
+The audited fold-0 split contains 102,500 samples: 73,850 train, 14,791 validation, and 13,859 test. Unique item counts are 7,882 train, 1,577 validation, and 1,578 test, with 0 train/validation, 0 train/test, and 0 validation/test item overlaps. Valid test rows used by the controlled surprisal metrics number 13,834 after filtering rows without the required paired evaluation support.
+
+\subsection{Main 7-fold blocked cross-validation}
+Table~\ref{tab:cv} shows the primary 7-fold item-disjoint blocked CV result. Every fold has positive Spearman correlation for all model variants. EEG-only and EEG+Eye fusion are nearly tied, indicating that EEG carries most of the reliable signal; Eye-only is weaker but still positive. Figure~\ref{fig:cv} will visualize both the cross-fold means and the fold-level dispersion.
+
+\begin{table}[t]
+\centering
+\caption{Primary 7-fold item-disjoint blocked CV. Values are mean $\pm$ standard deviation over folds.}
+\label{tab:cv}
+\begin{tabular}{lccc}
+\hline
+Model & Spearman $\rho$ & Pearson & Tercile macro-F1 \\
+\hline
+EEG-only & $0.192 \pm 0.031$ & 0.200 & 0.391 \\
+Eye-only & $0.139 \pm 0.032$ & 0.189 & 0.375 \\
+EEG+Eye fusion & $0.192 \pm 0.030$ & 0.207 & 0.389 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\figureplaceholder{Draw plan: main CV result. Panel A = Spearman rho for EEG-only, Eye-only, and EEG+Eye fusion with mean point/bar and standard-deviation error bar over 7 folds; overlay the 7 individual fold dots for each model and a horizontal zero line. Panel B = tercile macro-F1 for the same models with a dashed 0.33 chance line. Optional small strip below = per-fold fusion and EEG-only lines to show all folds are positive. Data sources: results/tables/surprisal\_cv\_summary.csv and results/tables/surprisal\_cv\_per\_fold.csv.}{0.28\textheight}
+\caption{Planned main blocked-CV result figure. It should emphasize that EEG-only and fusion are reliably above zero across all folds, while Eye-only is positive but weaker.}
+\label{fig:cv}
+\end{figure}
+
+Across folds, EEG-only ranges from $\rho=0.135$ to $0.232$ and fusion ranges from $\rho=0.138$ to $0.233$. A one-sample test against zero over folds gives $p<10^{-4}$ for EEG-only, Eye-only, and fusion. We therefore treat the effect as modest but reliable, consistent with the low signal-to-noise regime of single-trial EEG.
+
+\subsection{Controlled fold-0 analysis}
+We also run a companion fold-0 experiment with shuffled controls, subject-bootstrap confidence intervals, and confound audits. Table~\ref{tab:fold0} reports these results, and Figure~\ref{fig:fold0-controls} is reserved for the corresponding control visualization. The fold is favorable relative to the CV mean, so we use it for control analysis rather than as the headline estimate.
+
+\begin{table}[t]
+\centering
+\caption{Companion fold-0 analysis with controls. Confidence intervals are subject-bootstrap 95\% intervals where available.}
+\label{tab:fold0}
+\begin{tabular}{lccc}
+\hline
+Model/control & Spearman $\rho$ & 95\% CI & Tercile macro-F1 \\
+\hline
+EEG+Eye fusion & 0.238 & [0.205, 0.268] & 0.404 \\
+EEG-only & 0.228 & [0.191, 0.263] & 0.401 \\
+Eye-only & 0.179 & [0.151, 0.208] & 0.382 \\
+Label-shuffled & 0.067 & [0.037, 0.095] & 0.354 \\
+Shuffled-EEG & 0.008 & [-0.008, 0.026] & 0.335 \\
+Duration-only audit & 0.189 & -- & -- \\
+Length-only audit & 0.083 & -- & -- \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\figureplaceholder{Draw plan: fold-0 controlled result. Panel A = test Spearman rho with 95 percent bootstrap CI for EEG-only, Eye-only, fusion, label-shuffled, and shuffled-EEG; include zero line and use muted colors for controls. Panel B = paired delta rho against controls and modality baselines, with Holm-corrected significance stars; comparisons: fusion vs shuffled-EEG, fusion vs label-shuffled, EEG-only vs shuffled-EEG, fusion vs Eye-only, fusion vs EEG-only, EEG-only vs Eye-only. Panel C optional = binned predicted vs true surprisal for fusion, showing monotonic trend rather than raw overplotting. Data sources: results/tables/surprisal\_blocked\_fold0\_metrics.csv, results/tables/surprisal\_blocked\_fold0\_significance.csv, and prediction NPZ files.}{0.30\textheight}
+\caption{Planned fold-0 control and significance figure. It should make the control story visually explicit: the real neuro-cognitive models are above shuffled controls, fusion is not materially better than EEG-only, and Eye-only is weaker.}
+\label{fig:fold0-controls}
+\end{figure}
+
+Paired subject-bootstrap tests with Holm correction show that fusion significantly exceeds shuffled EEG ($\Delta\rho=0.230$, $p_{Holm}<0.001$) and label-shuffled training ($\Delta\rho=0.171$, $p_{Holm}<0.001$). Fusion also exceeds Eye-only ($\Delta\rho=0.060$, $p_{Holm}<0.001$), but does not significantly exceed EEG-only ($\Delta\rho=0.010$, $p_{Holm}=0.484$). EEG-only exceeds shuffled EEG ($\Delta\rho=0.219$, $p_{Holm}<0.001$).
+
+\subsection{Confound and negative-control checks}
+Because row length and reading duration correlate with predictability, we residualize both predictions and true surprisal in rank space and recompute Spearman correlation. The fusion correlation decreases from $0.238$ to $0.226$ after controlling for row length, to $0.171$ after controlling for duration, and to $0.188$ after controlling for both. Thus, the model is not reducible to a trivial length or time proxy, even though duration itself is predictably related to surprisal.
+
+The earlier exact-row identity task is retained as a negative control. Under the same strict item-disjoint blocked split, exact-length hard negatives, and no metadata leakage, fused exact-row pair classification reaches macro-F1 0.500, balanced accuracy 0.504, ROC-AUC 0.507, and retrieval Top-1@10 0.106. This result is close to chance and is not used as evidence for text identity decoding. Its role is to motivate the shift from row identity to cognitively interpretable predictability decoding. Figure~\ref{fig:confounds-negative} is reserved for these confound and negative-control checks.
+
+\begin{figure}[t]
+\centering
+\figureplaceholder{Draw plan: confound and negative-control figure. Panel A = four bars for fusion Spearman rho: raw, partial n\_char, partial duration, partial n\_char+duration; annotate that n\_char and duration are audit variables, never model inputs. Panel B = exact-row pair/retrieval negative control: pair ROC-AUC near 0.5 and Top-1@10 near 0.10 with a chance reference line. Panel C optional = split audit badge showing train/val/test item overlaps = 0/0/0. Data sources: results/tables/surprisal\_blocked\_fold0\_confound\_partial.csv, results/tables/full\_blocked\_fold0\_e520\_es\_metrics.csv, results/tables/full\_blocked\_fold0\_e520\_es\_retrieval.csv, and leakage audit JSON.}{0.27\textheight}
+\caption{Planned confound and negative-control figure. This figure should show that surprisal decoding survives low-level confound removal, while exact-row identity alignment remains close to chance under the same leakage-controlled split.}
+\label{fig:confounds-negative}
+\end{figure}
+
+\subsection{Interpretability}
+The interpretability artifacts suggest that the model uses plausible reading signals. Eye-feature permutation importance ranks gaze dispersion, saccade rate, regression rate, and mean fixation duration as the largest contributors. These are standard oculomotor measures of reading effort. EEG occlusion over eight time windows yields small but distributed drops, with the largest drop in the 96--112 sample window. Channel attention is broadly distributed rather than concentrated in a single channel, reducing concern that one artifact channel drives the result. Figure~\ref{fig:interpretability} is reserved for these diagnostic visualizations.
+
+\begin{figure}[t]
+\centering
+\figureplaceholder{Draw plan: interpretability and diagnostics. Panel A = top-20 EEG channel attention bar plot or scalp-layout channel map if montage coordinates are available. Panel B = time-window occlusion drops across eight windows of the 128-sample epoch. Panel C = eye-feature permutation importance, sorted by mean Spearman drop. Panel D optional = representative high-surprisal and low-surprisal rows, plus best/worst prediction cases; keep raw text examples anonymous-safe and brief. Data sources: results/tables/surprisal\_blocked\_fold0\_channel\_attention.csv, results/tables/surprisal\_blocked\_fold0\_time\_saliency.csv, results/tables/surprisal\_blocked\_fold0\_eye\_importance.csv, and results/tables/surprisal\_blocked\_fold0\_cases\_*.csv.}{0.30\textheight}
+\caption{Planned interpretability figure. It should support the claim that the decoded signal is distributed over EEG time/channel structure and is accompanied by plausible eye-movement effort features.}
+\label{fig:interpretability}
+\end{figure}
+
+\subsection{Discussion}
+The main empirical pattern is clear: LLM surprisal can be decoded from Chinese natural-reading EEG with small but reliable rank correlations, while eye movements alone are weaker and fusion does not consistently improve over EEG-only in cross-validation. This does not support a claim of high-accuracy neural text decoding. Instead, it supports a more defensible claim: under item-disjoint blocked evaluation and multiple leakage controls, human neuro-cognitive signals contain measurable information about language-model predictability.
+
+Several limitations remain. First, the task is row-level, because ChineseEEG aligns displayed rows naturally; token-level surprisal and fixation-locked EEG would provide a finer analysis. Second, the causal language model is a compact GPT-2-style Chinese model; stronger Chinese LLMs may provide targets that better match human expectations. Third, the label-shuffled control in fold 0 is above zero, although far below the real model; future runs should include stricter permutation protocols for validation and test. Finally, the current fusion gate is simple, and stronger temporal coupling between EEG and gaze may improve multimodal complementarity.
+
+\section{Conclusion and Future Work}
+We presented a leakage-controlled CogAlign study of LLM surprisal decoding from EEG and eye movements during Chinese natural reading. In 7-fold item-disjoint blocked CV, EEG-only and EEG+Eye models achieve reliable Spearman correlations near 0.19, positive in every fold. A controlled fold-0 run confirms significant separation from shuffled and label-shuffled controls, and the effect survives partialling out row length and duration. In contrast, exact-row text identity retrieval remains near chance and is reported only as a negative control. The result is a modest but reproducible human--language-model alignment signal in Chinese natural reading.
+
+Future work should replace row-level targets with token- or fixation-level surprisal, evaluate larger Chinese LMs, add dual-heldout subject/item splits, and test whether temporally richer EEG-gaze fusion improves beyond the EEG-only signal.
+
+\section*{Author Contributions}
+Omitted for double-blind review.
+
+\section*{Acknowledgements}
+Omitted for double-blind review.
+
+\begin{thebibliography}{10}
+
+\bibitem{hale2001}
+Hale, J.: A probabilistic Earley parser as a psycholinguistic model. In: Proceedings of NAACL, pp. 159--166 (2001)
+
+\bibitem{levy2008}
+Levy, R.: Expectation-based syntactic comprehension. Cognition 106(3), 1126--1177 (2008)
+
+\bibitem{mou2024}
+Mou, X., He, C., Tan, L., Yu, J., Liang, H., Zhang, J., Yan, T., Yang, Y.-F., Xu, T., Wang, Q., Cao, M., Chen, Z., Hu, C.-P., Wang, X., Liu, Q., Wu, H.: ChineseEEG: A Chinese linguistic corpora EEG dataset for semantic alignment and neural decoding. Scientific Data 11, 550 (2024). \url{https://doi.org/10.1038/s41597-024-03398-7}
+
+\bibitem{hollenstein2018}
+Hollenstein, N., Rotsztejn, J., Troendle, M., Pedroni, A., Zhang, C., Langer, N.: ZuCo, a simultaneous EEG and eye-tracking resource for natural sentence reading. Scientific Data 5, 180291 (2018)
+
+\bibitem{pernet2019}
+Pernet, C.R., Appelhoff, S., Gorgolewski, K.J., Flandin, G., Phillips, C., Delorme, A., Oostenveld, R.: EEG-BIDS, an extension to the brain imaging data structure for electroencephalography. Scientific Data 6, 103 (2019)
+
+\bibitem{appelhoff2019}
+Appelhoff, S., Sanderson, M., Brooks, T., Vliet, M., Quentin, R., Holdgraf, C., Chaumon, M., Mikulan, E., Tavabi, K., Hoechenberger, R., Welke, D., Brunner, C., Rockhill, A., Larson, E., Gramfort, A., Jas, M.: MNE-BIDS: Organizing electrophysiological data into the BIDS format and facilitating their analysis. Journal of Open Source Software 4(39), 1896 (2019)
+
+\bibitem{devlin2019}
+Devlin, J., Chang, M.-W., Lee, K., Toutanova, K.: BERT: Pre-training of deep bidirectional transformers for language understanding. In: Proceedings of NAACL-HLT, pp. 4171--4186 (2019)
+
+\bibitem{radford2019}
+Radford, A., Wu, J., Child, R., Luan, D., Amodei, D., Sutskever, I.: Language models are unsupervised multitask learners. OpenAI technical report (2019)
+
+\bibitem{vaswani2017}
+Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A.N., Kaiser, L., Polosukhin, I.: Attention is all you need. In: Advances in Neural Information Processing Systems, pp. 5998--6008 (2017)
+
+\bibitem{openneuro}
+OpenNeuro: ChineseEEG dataset ds004952, version 1.2.2. \url{https://doi.org/10.18112/openneuro.ds004952.v1.2.2}
+
+\end{thebibliography}
+
+\section*{Author Biography}
+Omitted for double-blind review.
+
+\end{document}

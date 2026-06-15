@@ -1,0 +1,2 @@
+fold,model,spearman,pearson,spearman_ci_low,spearman_ci_high,n,tercile_macro_f1,tercile_balanced_accuracy
+6,CogAlign_fusion,0.1777119425607053,0.18867285549640656,0.1516023598386936,0.20419044822268861,14695,0.38475289749703334,0.3847487659272506

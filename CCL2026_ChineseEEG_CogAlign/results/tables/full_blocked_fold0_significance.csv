@@ -1,0 +1,3 @@
+comparison,mean_accuracy_delta,p_value
+CogAlign_fused_vs_score_eeg,0.00010842850946942316,0.9786246839789269
+CogAlign_fused_vs_score_eye,-0.002602284227266156,0.6058915742273421

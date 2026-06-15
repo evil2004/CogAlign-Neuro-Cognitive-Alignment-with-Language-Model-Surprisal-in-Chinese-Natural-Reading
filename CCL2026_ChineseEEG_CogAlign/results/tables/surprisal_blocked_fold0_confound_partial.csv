@@ -1,0 +1,5 @@
+analysis,partial_spearman,controls
+raw,0.23822861730652314,none
+partial,0.2256346075741576,n_char
+partial,0.17054694800468603,dur
+partial,0.1878839888306052,n_char+dur
