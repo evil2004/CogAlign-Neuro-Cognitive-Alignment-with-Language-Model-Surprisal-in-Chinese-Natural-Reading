@@ -1,0 +1,4 @@
+model,item_rho_mean,item_rho_std,high_low_auc_mean
+EEG-only,0.328,0.0338,0.7073
+Eye-only,0.2073,0.0396,0.6254
+Late-fusion,0.329,0.0333,0.7074

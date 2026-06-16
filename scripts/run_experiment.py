@@ -60,8 +60,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def make_config(args: argparse.Namespace) -> ExperimentConfig:
-    workspace_root = ROOT.parent
-    paths = Paths(project_root=ROOT, legacy_epoch_cache=workspace_root / "_archive_legacy" / "NeuroSem_CH" / "data_cache")
+    paths = Paths(project_root=ROOT)
     # Resolve the early-stop metric: an explicit flag wins, otherwise default to
     # the per-task-type metric (classification -> val_cogload_macro_f1,
     # regression -> val_shift_spearman, pair/alignment control -> val_roc_auc).

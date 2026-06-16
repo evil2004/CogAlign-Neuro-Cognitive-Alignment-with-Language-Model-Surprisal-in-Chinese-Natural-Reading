@@ -1,0 +1,32 @@
+{
+  "n_samples": 80760,
+  "sample_counts_by_split": {
+    "train": 65968,
+    "val": 13214,
+    "test": 1578
+  },
+  "unique_items_by_split": {
+    "train": 7882,
+    "val": 1577,
+    "test": 1578
+  },
+  "item_overlap_counts": {
+    "train_val": 0,
+    "train_test": 0,
+    "val_test": 0
+  },
+  "item_disjoint": true,
+  "unique_subjects_by_split": {
+    "train": 9,
+    "val": 9,
+    "test": 1
+  },
+  "subject_overlap_counts": {
+    "train_test": 0,
+    "val_test": 0
+  },
+  "subject_disjoint": true,
+  "protocol_kind": "dual_heldout",
+  "warnings": [],
+  "run_name": "surprisal_dual_sub-04"
+}

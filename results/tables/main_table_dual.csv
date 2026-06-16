@@ -1,0 +1,8 @@
+model,mean,std,n
+CogAlign_eeg_only,0.1893,0.044,10
+CogAlignV2b,0.1771,0.0524,10
+CogAlignV2b_noconf,0.1745,0.0824,10
+CogAlign_fusion,0.1426,0.0717,10
+CogAlign_eye_only,0.1141,0.0984,10
+CogAlignV2b_noalign,0.109,0.0593,10
+CogAlignV2,0.0981,0.0915,10

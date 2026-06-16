@@ -125,10 +125,10 @@ def load_epoch_arrays(cfg: ExperimentConfig) -> tuple[np.ndarray, np.ndarray, pd
     cache_root = cfg.paths.epoch_cache
     files = _epoch_files(cache_root, cfg.subjects, cfg.books)
     if not files:
-        cache_root = cfg.paths.legacy_epoch_cache
-        files = _epoch_files(cache_root, cfg.subjects, cfg.books)
-    if not files:
-        raise FileNotFoundError(f"No epoch caches found in {cfg.paths.epoch_cache} or {cfg.paths.legacy_epoch_cache}")
+        raise FileNotFoundError(
+            f"No epoch caches found in {cfg.paths.epoch_cache}. "
+            "Build them with scripts/build_epoch_cache.py."
+        )
     eeg_list: list[np.ndarray] = []
     text_list: list[np.ndarray] = []
     meta_list: list[pd.DataFrame] = []

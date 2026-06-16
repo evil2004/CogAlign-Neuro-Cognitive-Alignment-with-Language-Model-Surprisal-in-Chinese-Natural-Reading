@@ -1,79 +1,73 @@
 # CCL2026 ChineseEEG CogAlign
 
-New, independent CCL2026 experiment package for Chinese natural reading EEG/Eye/Text alignment. This directory is intentionally separate from `TNSA_Net/` and `_archive_legacy/`; old code and outputs are backed up under `backup_old_experiments/`.
+Lean reproducible package for the ChineseEEG row-level surprisal alignment
+experiments. The cleaned directory keeps the data caches, model code, trained
+fold-0 checkpoint, canonical result tables, and scripts needed to reproduce the
+paper numbers and figures.
 
-## Research Target
+## Kept Layout
 
-CogAlign studies whether EEG and eye movements recorded during Chinese natural reading align with the actually read text representation. The topic matches CCL2026 directions on Chinese language processing, language cognition, multimodal language information processing, and alignment between language models and human language processing.
+- `src/`: CogAlign model, data loading, splits, labels, metrics, surprisal, and LM feature utilities.
+- `scripts/`: only the reproduction and analysis entry points.
+- `data_cache/`: reusable EEG, eye, surprisal, fixation, and GPT-2 layer caches.
+- `results/`: canonical row-level tables, figures, audits, and trained checkpoint.
+- `results_token/`: token/fixation/ERP negative-control summaries and cached token EEG features.
 
-CCL2026 notice: https://cips-cl.org/static/CCL2026/cclEssay/notice/index.html
-
-## Data
-
-- Dataset: ChineseEEG / OpenNeuro ds004952 at `/data/my/ds004952`.
-- EEG: row-level ROWS-ROWE epochs, 128 channels, fixed 128 time samples.
-- Eye: Tobii G3 `.rar` recordings from `derivatives/eyetracking_data`, parsed from `gazedata.gz`.
-- Text: displayed Chinese text rows plus provided BERT-base-Chinese row embeddings.
-- Unit: one naturally read text row for one subject.
-
-The training code first looks for new epoch caches under `data_cache/epochs/`. If absent, it falls back to the compatible backed-up epoch cache in `_archive_legacy/NeuroSem_CH/data_cache` so the pipeline can run immediately.
-
-## Run
-
-Smoke experiment with real eye features:
+Raw ChineseEEG data are expected at `/data/my/ds004952`. Cached epoch files live
+under `data_cache/epochs/`; if they are missing, rebuild them with:
 
 ```bash
-python CCL2026_ChineseEEG_CogAlign/scripts/run_experiment.py \
-  --mode smoke \
-  --run-name smoke_cogalign_eye \
-  --eye-source rar \
-  --subjects sub-04 sub-05 \
-  --books LittlePrince GarnettDream \
-  --max-items-per-book 70 \
-  --max-samples-per-split 128 \
-  --epochs-stage1 1 \
-  --epochs-stage2 1 \
-  --batch-size 16 \
-  --bootstrap-iters 10
+python scripts/build_epoch_cache.py
 ```
 
-Build a fresh new epoch cache from ds004952 derivatives:
+## Main Reproduction
+
+Run the 7-fold item-disjoint surprisal decoding:
 
 ```bash
-python CCL2026_ChineseEEG_CogAlign/scripts/build_epoch_cache.py \
-  --subjects sub-04 sub-05 \
-  --books LittlePrince GarnettDream
+python scripts/run_surprisal_cv.py \
+  --folds 0 1 2 3 4 5 6 --device cuda
+python scripts/analyze_surprisal_full.py
+python scripts/late_fusion.py
 ```
 
-Full blocked protocol:
+Run fold-0 controls and analyses:
 
 ```bash
-python CCL2026_ChineseEEG_CogAlign/scripts/run_experiment.py \
-  --mode full \
-  --run-name full_blocked_fold0 \
-  --protocol blocked \
-  --fold 0 \
-  --eye-source rar \
-  --device cpu
+python scripts/run_surprisal.py --device cuda
+python scripts/analyze_surprisal_significance.py
+python scripts/analyze_surprisal_confounds.py
+python scripts/analyze_surprisal_explain.py
+python scripts/analyze_layer_alignment.py
 ```
 
-Optional protocols:
+Run subject+item held-out and aggregate:
 
 ```bash
-python CCL2026_ChineseEEG_CogAlign/scripts/run_experiment.py --mode full --protocol loso --test-subject sub-15
-python CCL2026_ChineseEEG_CogAlign/scripts/run_experiment.py --mode full --protocol dual --fold 0 --test-subject sub-15
+python scripts/run_subject_disjoint_cv.py \
+  --protocol dual --device cuda
+python scripts/aggregate_main_table.py --protocol dual
 ```
 
-## Outputs
+Regenerate figures:
 
-- `results/tables/*metrics.csv`: macro-F1, balanced accuracy, ROC-AUC, PR-AUC.
-- `results/tables/*retrieval.csv`: Top-1/Top-5/MRR retrieval.
-- `results/tables/*significance.csv`: paired statistical comparisons.
-- `results/logs/*leakage_audit.json`: split and item-overlap audit.
-- `results/figures/*.png`: summary figures and interpretability plots.
-- `results/models/*.pt`: trained CogAlign checkpoint.
-- `PAPER_RESULTS.md`: generated paper-ready summary.
+```bash
+python scripts/make_figures_v2.py
+```
 
-## Leakage Rules
+Token/fixation controls are under `scripts/token_branch/` plus
+`scripts/run_fixation_decode.py` and `scripts/run_item_erp_decode.py`.
 
-The model never receives `subject`, `book`, `run`, `row_idx`, `item_id`, `text`, `n_char`, raw duration, or eye sample count as inputs. Pairwise hard negatives are sampled from the same split, same book, and exactly the same character length. Blocked splits keep all subject repetitions of a text item in only one of train/validation/test.
+## Canonical Outputs
+
+- `results/tables/surprisal_cv_full_summary.csv`
+- `results/tables/late_fusion_summary.csv`
+- `results/tables/main_table_dual.csv`
+- `results/tables/surprisal_blocked_fold0_*.csv`
+- `results/tables/full_blocked_fold0_e520_es_{metrics,retrieval}.csv`
+- `results/figures/fig_*.png`
+- `results/models/surprisal_blocked_fold0_fusion.pt`
+
+Leakage rule: the trained heads receive EEG epochs and leak-controlled eye
+features only. Subject/book/run/row index/item id/text/text length/raw duration,
+LM features, and target values are never positive model inputs.

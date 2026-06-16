@@ -1,0 +1,8 @@
+{
+  "model_name": "uer/gpt2-chinese-cluecorpussmall",
+  "method": "causal_lm",
+  "context_tokens": 192,
+  "formula": "mean_token(-log p_LM(token | preceding context))",
+  "n_rows": 11037,
+  "n_valid": 11037
+}

@@ -1,0 +1,2 @@
+protocol,fold,test_subject,model,spearman,pearson,spearman_ci_low,spearman_ci_high,n,tercile_macro_f1,tercile_balanced_accuracy
+dual,4,sub-08,CogAlign_eye_only,0.09052830594282729,0.13431233167648315,0.09052830594282729,0.09052830594282729,1573,0.36237247061674543,0.36237247061674543

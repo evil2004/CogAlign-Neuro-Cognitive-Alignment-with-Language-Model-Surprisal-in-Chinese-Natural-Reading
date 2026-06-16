@@ -4,6 +4,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
+from .confound import ConfoundAdversary, orthogonality_penalty
+from .subject_adapt import SubjectFiLM
+
 
 class GradientReverse(torch.autograd.Function):
     @staticmethod
@@ -99,19 +102,46 @@ class CogAlign(nn.Module):
         n_load_classes: int = 3,
         use_semantic_shift: bool = False,
         use_alignment: bool = False,
+        use_subject_film: bool = False,
+        use_confound: bool = False,
+        n_confounds: int = 0,
+        confound_grl_lambda: float = 1.0,
+        fusion: str = "gate",
     ):
         super().__init__()
         self.use_eeg = use_eeg
         self.use_eye = use_eye
+        # Fusion mode. "gate" = legacy convex confidence gate (g*eeg+(1-g)*eye);
+        # "concat" = capacity-preserving concat->MLP so the fused embedding can
+        # represent EEG fully PLUS eye as additive info (fusion >= EEG-only).
+        self.fusion = fusion
         self.subject_grl_lambda = subject_grl_lambda
         self.embed_dim = embed_dim
         self.n_load_classes = n_load_classes
         self.use_semantic_shift = use_semantic_shift
         self.use_alignment = use_alignment
+        # CogAlign v2 modules (default OFF -> behaviour identical to v1).
+        self.use_subject_film = use_subject_film
+        self.use_confound = use_confound
+        # Subject-conditional FiLM (module 4): identity at init, so enabling it
+        # cannot perturb a freshly-initialized encoder. Conditions on subject
+        # identity for ADAPTATION only -- subject id is never a prediction input.
+        if use_subject_film:
+            self.subject_film = SubjectFiLM(n_subjects, feature_dim=embed_dim)
+        # Confound adversary (module 5): confounds enter ONLY here, never encode().
+        if use_confound:
+            if n_confounds <= 0:
+                raise ValueError("use_confound=True requires n_confounds > 0")
+            self.confound_adversary = ConfoundAdversary(embed_dim, n_confounds, lambd=confound_grl_lambda)
         self.eeg_encoder = EEGEncoder(n_channels=n_channels, embed_dim=embed_dim)
         self.eye_encoder = EyeEncoder(n_eye_features, embed_dim=embed_dim)
         self.text_proj = nn.Sequential(nn.LayerNorm(text_dim), nn.Linear(text_dim, embed_dim))
         self.fuse_gate = nn.Sequential(nn.Linear(embed_dim * 2 + 1, 64), nn.GELU(), nn.Linear(64, 1), nn.Sigmoid())
+        # Concat-fusion projection (used when fusion="concat"): residual on EEG so
+        # at init fused ~= eeg_z (cannot underperform EEG-only by construction).
+        self.fuse_concat = nn.Sequential(
+            nn.Linear(embed_dim * 2 + 1, embed_dim), nn.GELU(), nn.Linear(embed_dim, embed_dim))
+        nn.init.zeros_(self.fuse_concat[-1].weight); nn.init.zeros_(self.fuse_concat[-1].bias)
         self.pair_head = nn.Sequential(
             nn.Linear(embed_dim * 4, 128),
             nn.GELU(),
@@ -132,7 +162,13 @@ class CogAlign(nn.Module):
             self.shift_head_eye = nn.Linear(embed_dim, 1)
         self.subject_head = nn.Sequential(nn.Linear(embed_dim, 64), nn.GELU(), nn.Linear(64, n_subjects))
 
-    def encode(self, eeg: torch.Tensor, eye: torch.Tensor) -> dict[str, torch.Tensor]:
+    def encode(
+        self,
+        eeg: torch.Tensor,
+        eye: torch.Tensor,
+        subject_idx: torch.Tensor | None = None,
+        subject_vec: torch.Tensor | None = None,
+    ) -> dict[str, torch.Tensor]:
         eeg_z, chan_attn = self.eeg_encoder(eeg)
         eye_z, eye_conf = self.eye_encoder(eye)
         if not self.use_eeg:
@@ -142,11 +178,25 @@ class CogAlign(nn.Module):
             eye_conf = torch.zeros_like(eye_conf)
         gate_in = torch.cat([eeg_z, eye_z, eye_conf], dim=1)
         gate = self.fuse_gate(gate_in)
-        fused = gate * eeg_z + (1.0 - gate) * eye_z
+        if self.fusion == "concat":
+            # Residual concat fusion: fused = eeg_z + MLP([eeg.detach, eye, conf]).
+            # Zero-init final layer => fused == eeg_z at start. The residual sees a
+            # DETACHED eeg context, so the eye-driven gradient cannot perturb the
+            # EEG encoder away from its EEG-only optimum (the cause of the gate's
+            # underperformance); EEG still trains via the main eeg_z term.
+            res_in = torch.cat([eeg_z.detach(), eye_z, eye_conf], dim=1)
+            fused = eeg_z + self.fuse_concat(res_in)
+        else:
+            fused = gate * eeg_z + (1.0 - gate) * eye_z
         if self.use_eeg and not self.use_eye:
             fused = eeg_z
         elif self.use_eye and not self.use_eeg:
             fused = eye_z
+        # Subject-conditional FiLM adaptation (module 4). Modulates the shared
+        # embedding by subject identity (train) or an amortized calibration code
+        # (held-out subject). Identity at init -> no perturbation when untrained.
+        if self.use_subject_film and (subject_idx is not None or subject_vec is not None):
+            fused = self.subject_film(fused, subject_idx=subject_idx, subject_vec=subject_vec)
         return {
             "eeg_z": eeg_z,
             "eye_z": eye_z,
@@ -158,6 +208,18 @@ class CogAlign(nn.Module):
 
     def text_encode(self, text: torch.Tensor) -> torch.Tensor:
         return self.text_proj(text)
+
+    def confound_loss(self, fused_z: torch.Tensor, confounds: torch.Tensor) -> torch.Tensor:
+        """Confound-aware penalty (module 5): GRL adversary + orthogonality.
+
+        Confounds (n_char/dur/position/fixation_count) enter ONLY here -- never
+        the encoder. The adversary's reversed gradient removes confound-decodable
+        information from ``fused_z``; the orthogonality term linearly decorrelates
+        the embedding from the confounds. Returns 0 if the confound module is off.
+        """
+        if not self.use_confound:
+            return fused_z.new_zeros(())
+        return self.confound_adversary(fused_z, confounds) + orthogonality_penalty(fused_z, confounds)
 
     def pair_logit(self, neuro_z: torch.Tensor, text_z: torch.Tensor) -> torch.Tensor:
         neuro = F.normalize(neuro_z, dim=1)
@@ -228,8 +290,8 @@ class CogAlign(nn.Module):
             + info_nce(enc["fused_z"], text_z, temperature)
         ) / 3.0
 
-    def forward(self, eeg: torch.Tensor, eye: torch.Tensor, text_pos: torch.Tensor, text_neg: torch.Tensor | None = None) -> dict[str, torch.Tensor]:
-        enc = self.encode(eeg, eye)
+    def forward(self, eeg: torch.Tensor, eye: torch.Tensor, text_pos: torch.Tensor, text_neg: torch.Tensor | None = None, subject_idx: torch.Tensor | None = None) -> dict[str, torch.Tensor]:
+        enc = self.encode(eeg, eye, subject_idx=subject_idx)
         text_pos_z = self.text_encode(text_pos)
         out = dict(enc)
         out["text_pos_z"] = text_pos_z

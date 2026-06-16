@@ -61,6 +61,8 @@ def main():
     ap.add_argument("--patience", type=int, default=50)
     ap.add_argument("--num-workers", type=int, default=8)
     ap.add_argument("--batch-size", type=int, default=256)
+    ap.add_argument("--fusion", default="gate", choices=["gate", "concat"])
+    ap.add_argument("--tag", default="surprisal_cv", help="output filename prefix (avoid clobbering canonical runs)")
     args = ap.parse_args()
 
     base = ExperimentConfig(paths=Paths(project_root=ROOT), protocol="blocked",
@@ -68,7 +70,7 @@ def main():
         early_stop_metric=default_early_stop_metric(TASK_TYPE_SHIFT_REGRESSION),
         epochs_stage1=args.epochs_stage1, epochs_stage2=args.epochs_stage2,
         device=args.device, early_stop_patience=args.patience,
-        num_workers=args.num_workers, batch_size=args.batch_size)
+        num_workers=args.num_workers, batch_size=args.batch_size, fusion=args.fusion)
     print(f"[cv] loading epochs once (folds={args.folds})", flush=True)
     eeg, text, meta0 = load_epoch_arrays(base)
     meta0 = attach_eye_features(base, assign_blocked_splits(meta0.copy(), fold=0, n_blocks=args.n_blocks))
@@ -83,11 +85,11 @@ def main():
         audit = compute_split_audit(data.meta)
         assert audit["item_disjoint"], f"fold {fold} not item-disjoint!"
         for name, tog in variants:
-            cfg = replace(base, fold=fold, run_name=f"surprisal_cv_fold{fold}", **tog)
+            cfg = replace(base, fold=fold, run_name=f"{args.tag}_fold{fold}", **tog)
             model, _ = train_model(cfg, data)
             subj, pred, true, ridx = predict_test_shift_full(cfg, data, model)
             mrows = data.meta.iloc[ridx.astype(int)]
-            np.savez_compressed(tdir / f"surprisal_cv_fold{fold}_preds_{name}.npz",
+            np.savez_compressed(tdir / f"{args.tag}_fold{fold}_preds_{name}.npz",
                                 subject=subj, pred=pred, true=true, ridx=ridx,
                                 item_id=mrows["item_id"].astype(str).to_numpy(),
                                 n_char=mrows["n_char"].to_numpy(float),
@@ -95,7 +97,7 @@ def main():
             row = {"fold": fold, "model": name}
             row.update(corr_with_ci(subj, pred, true, n_boot=500, seed=2026))
             row.update(tercile_metrics(true, pred))
-            pd.DataFrame([row]).to_csv(tdir / f"surprisal_cv_fold{fold}_{name}_metric.csv", index=False)
+            pd.DataFrame([row]).to_csv(tdir / f"{args.tag}_fold{fold}_{name}_metric.csv", index=False)
             print(f"[cv] fold{fold} {name}: spearman={row['spearman']:.4f} "
                   f"CI[{row['spearman_ci_low']:.3f},{row['spearman_ci_high']:.3f}]", flush=True)
     print("[cv] done folds", args.folds, flush=True)

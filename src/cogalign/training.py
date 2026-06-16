@@ -75,6 +75,7 @@ def train_model(cfg: ExperimentConfig, data: CogData) -> tuple[CogAlign, pd.Data
         n_load_classes=cfg.n_load_classes,
         use_semantic_shift=cfg.use_semantic_shift,
         use_alignment=cfg.use_alignment,
+        fusion=cfg.fusion,
     ).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     logs = []

@@ -1,0 +1,107 @@
+{
+  "run_name": "surprisal_blocked_fold0",
+  "created_utc": "2026-06-14T20:52:21.256645+00:00",
+  "task": "surprisal_regression",
+  "lm_model": "uer/gpt2-chinese-cluecorpussmall",
+  "lm_method": "causal_lm",
+  "split_audit": {
+    "n_samples": 102500,
+    "sample_counts_by_split": {
+      "train": 73850,
+      "val": 14791,
+      "test": 13859
+    },
+    "unique_items_by_split": {
+      "train": 7882,
+      "val": 1577,
+      "test": 1578
+    },
+    "item_overlap_counts": {
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    },
+    "item_disjoint": true
+  },
+  "config": {
+    "seed": 2026,
+    "fold": 0,
+    "n_blocks": 7,
+    "subjects": [
+      "sub-04",
+      "sub-05",
+      "sub-06",
+      "sub-07",
+      "sub-08",
+      "sub-09",
+      "sub-10",
+      "sub-13",
+      "sub-14",
+      "sub-15"
+    ],
+    "books": [
+      "LittlePrince",
+      "GarnettDream"
+    ],
+    "embed_dim": 128,
+    "eeg_channels": 128,
+    "eeg_time": 128,
+    "text_dim": 768,
+    "batch_size": 64,
+    "epochs_stage1": 6,
+    "epochs_stage2": 10,
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "temperature": 0.1,
+    "lambda_eeg": 0.5,
+    "lambda_eye": 0.5,
+    "lambda_fused": 1.0,
+    "lambda_pair": 1.0,
+    "lambda_cog": 0.4,
+    "lambda_subject": 0.05,
+    "subject_grl_lambda": 0.2,
+    "n_load_classes": 3,
+    "use_semantic_shift": true,
+    "use_alignment": false,
+    "alignment_use_cka": false,
+    "lambda_align": 0.0,
+    "lambda_shift": 1.0,
+    "task_type": "semantic_shift_regression",
+    "target": "semantic_shift",
+    "surprisal_lm": "uer/gpt2-chinese-cluecorpussmall",
+    "surprisal_proxy_lm": "bert-base-chinese",
+    "surprisal_context_tokens": 256,
+    "tercile_strategy": "tercile",
+    "max_items_per_book": null,
+    "max_samples_per_split": null,
+    "context_window": 3,
+    "eye_source": "rar",
+    "num_workers": 0,
+    "bootstrap_iters": 200,
+    "retrieval_pools": [
+      10,
+      50,
+      100
+    ],
+    "device": "cuda",
+    "use_eeg": true,
+    "use_eye": true,
+    "protocol": "blocked",
+    "test_subject": null,
+    "early_stop_patience": 5,
+    "early_stop_min_delta": 0.0001,
+    "early_stop_metric": "val_shift_spearman",
+    "run_name": "surprisal_blocked_fold0",
+    "paths": {
+      "project_root": "/home/my/my/2_readEEG/CCL2026_ChineseEEG_CogAlign",
+      "data_root": "/data/my/ds004952",
+      "cache_dir": "/home/my/my/2_readEEG/CCL2026_ChineseEEG_CogAlign/data_cache",
+      "results_dir": "/home/my/my/2_readEEG/CCL2026_ChineseEEG_CogAlign/results",
+      "table_dir": "/home/my/my/2_readEEG/CCL2026_ChineseEEG_CogAlign/results/tables",
+      "fig_dir": "/home/my/my/2_readEEG/CCL2026_ChineseEEG_CogAlign/results/figures",
+      "log_dir": "/home/my/my/2_readEEG/CCL2026_ChineseEEG_CogAlign/results/logs",
+      "model_dir": "/home/my/my/2_readEEG/CCL2026_ChineseEEG_CogAlign/results/models",
+      "epoch_cache": "/home/my/my/2_readEEG/CCL2026_ChineseEEG_CogAlign/data_cache/epochs"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+text,book,subject,true_surprisal_z,pred_z,abs_err,case
+到这一点，,GarnettDream,sub-04,-2.7617252,0.15925579,2.920981,low_surprisal
+到这一点，,GarnettDream,sub-05,-2.7617252,-0.085724935,2.6760004,low_surprisal
+到这一点，,GarnettDream,sub-06,-2.7617252,-0.29499897,2.4667263,low_surprisal
+到这一点，,GarnettDream,sub-07,-2.7617252,-0.29542392,2.4663012,low_surprisal
+到这一点，,GarnettDream,sub-08,-2.7617252,0.16834427,2.9300694,low_surprisal

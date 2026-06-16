@@ -1,0 +1,26 @@
+{
+  "current_corpus": {
+    "books": [
+      "GarnettDream",
+      "LittlePrince"
+    ],
+    "n_unique_items_by_book": {
+      "GarnettDream": 8632,
+      "LittlePrince": 2391
+    },
+    "pooled_norm_hash_by_book": {
+      "GarnettDream": "636c142b5126924a",
+      "LittlePrince": "a6adb8d8b71f7657"
+    }
+  },
+  "external_name": "lpp_mandarin",
+  "known_same_source_flags": [
+    "LittlePrince"
+  ],
+  "per_book": {},
+  "verdict": "STIMULUS_OVERLAP_LIKELY_BY_NAME",
+  "recommendations": [
+    "'LittlePrince' is the SAME source text as external 'lpp_mandarin'. EXCLUDE 'LittlePrince' entirely from training before validating on this external set, OR report it only as same-stimulus cross-cohort replication (never as independent-stimulus validation).",
+    "No --external manifest provided: emitted current-corpus fingerprint only. Re-run with --external <LPP/ZuCo sentence manifest> --external-name lpp_mandarin."
+  ]
+}

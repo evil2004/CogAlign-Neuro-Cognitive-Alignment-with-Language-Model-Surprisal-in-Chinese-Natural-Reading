@@ -1,0 +1,6 @@
+text,book,subject,true_surprisal_z,pred_z,abs_err,case
+明，养鹿场东端那间守更,GarnettDream,sub-07,3.8606985,0.2344142,3.6262844,worst_pred
+明，养鹿场东端那间守更,GarnettDream,sub-10,3.8606985,0.24469177,3.6160066,worst_pred
+明，养鹿场东端那间守更,GarnettDream,sub-08,3.8606985,0.24964194,3.6110566,worst_pred
+明，养鹿场东端那间守更,GarnettDream,sub-05,3.8606985,0.26860625,3.5920923,worst_pred
+明，养鹿场东端那间守更,GarnettDream,sub-04,3.8606985,0.2707895,3.589909,worst_pred

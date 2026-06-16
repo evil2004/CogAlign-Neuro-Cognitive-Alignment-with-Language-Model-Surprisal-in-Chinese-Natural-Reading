@@ -54,14 +54,14 @@ TARGETS = (TARGET_SEMANTIC_SHIFT, TARGET_SURPRISAL)
 # Default causal LM and offline proxy for the surprisal label (surprisal.py).
 DEFAULT_SURPRISAL_LM = "uer/gpt2-chinese-cluecorpussmall"
 DEFAULT_SURPRISAL_PROXY_LM = "bert-base-chinese"
-DEFAULT_SURPRISAL_CONTEXT_TOKENS = 256
+DEFAULT_SURPRISAL_CONTEXT_TOKENS = 192
 
 
 @dataclass(frozen=True)
 class Paths:
     project_root: Path = Path(__file__).resolve().parents[2]
     data_root: Path = Path("/data/my/ds004952")
-    legacy_epoch_cache: Path = Path("_archive_legacy/NeuroSem_CH/data_cache")
+    legacy_epoch_cache: Path = Path("__unused_legacy_epoch_cache__")
     cache_dir: Path = project_root / "data_cache"
     results_dir: Path = project_root / "results"
 
@@ -156,6 +156,7 @@ class ExperimentConfig:
     device: str = "cpu"
     use_eeg: bool = True
     use_eye: bool = True
+    fusion: str = "gate"  # "gate" (legacy convex) | "concat" (residual concat->MLP)
     protocol: str = "blocked"
     test_subject: str | None = None
     early_stop_patience: int = 20
@@ -196,4 +197,8 @@ FORBIDDEN_MODEL_COLUMNS = (
     "dur",
     "raw_duration",
     "n_samples",
+    # Confound fields (CogAlign v2): may only feed the confound-residual branch,
+    # never the neural encoder (leakage-audit item E).
+    "position",
+    "fixation_count",
 )

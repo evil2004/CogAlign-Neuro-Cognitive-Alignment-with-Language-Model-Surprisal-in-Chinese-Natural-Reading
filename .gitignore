@@ -1,0 +1,27 @@
+# Runtime caches and generated intermediates
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+
+# Large reproducibility caches; rebuild from /data/my/ds004952.
+data_cache/epochs/
+data_cache/eye_runs/
+data_cache/fixations/
+data_cache/external/
+data_cache/lm_features/*.npz
+data_complete/
+
+# Large token intermediates.
+results_token/tables/token_table*.csv
+results_token/tables/token_eeg_*.npz
+
+# Logs and temporary run outputs.
+results/logs/*.out
+results/logs/*.log
+results_token/logs/
+
+# Local environments and editor state.
+.venv/
+venv/
+.vscode/

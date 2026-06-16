@@ -57,15 +57,79 @@ def check_no_item_leakage(meta: pd.DataFrame) -> None:
         raise RuntimeError(f"Item leakage detected: {bad}")
 
 
+def check_subject_disjoint(meta: pd.DataFrame) -> None:
+    """Raise if any subject appears in both a train/val and the test split.
+
+    This is the guard for the subject-disjoint (LOSO / dual-heldout) protocols:
+    the test subject(s) must never contribute a single training or validation
+    sample, otherwise per-subject neural signatures leak into model selection.
+    """
+    sets = {
+        s: set(meta.loc[meta["split"] == s, "subject"])
+        for s in ("train", "val", "test")
+    }
+    overlaps = {
+        "train_test": sets["train"] & sets["test"],
+        "val_test": sets["val"] & sets["test"],
+    }
+    bad = {k: sorted(v) for k, v in overlaps.items() if v}
+    if bad:
+        raise RuntimeError(f"Subject leakage detected (subject-disjoint protocol): {bad}")
+
+
 def compute_split_audit(meta: pd.DataFrame) -> dict:
     """Compute a leakage/split audit summary for ``meta`` (Requirement 6.1).
 
     Returns a JSON-serializable dict with per-split unique ``item_id`` counts,
-    per-split sample counts and the pairwise train/val/test ``item_id`` overlap
-    counts. Zero overlaps confirm an item-disjoint split.
+    per-split sample counts, pairwise train/val/test ``item_id`` overlap counts
+    AND the analogous ``subject`` overlaps. Zero item overlaps confirm an
+    item-disjoint split; zero subject overlaps confirm a subject-disjoint split.
+
+    The ``protocol_kind`` / ``warnings`` fields make the honest interpretation
+    explicit: a subject-disjoint-only split (LOSO) still shares items across
+    train/test, so the per-item label structure can leak; the strict claim
+    needs a dual-heldout (subject- AND item-disjoint) split.
     """
     splits = ("train", "val", "test")
     sets = {s: set(meta.loc[meta["split"] == s, "item_id"]) for s in splits}
+    has_subject = "subject" in meta.columns
+    subj = {
+        s: set(meta.loc[meta["split"] == s, "subject"]) if has_subject else set()
+        for s in splits
+    }
+    item_disjoint = bool(
+        not (sets["train"] & sets["val"])
+        and not (sets["train"] & sets["test"])
+        and not (sets["val"] & sets["test"])
+    )
+    subject_disjoint = bool(
+        has_subject
+        and not (subj["train"] & subj["test"])
+        and not (subj["val"] & subj["test"])
+    )
+    if subject_disjoint and item_disjoint:
+        kind = "dual_heldout"
+    elif subject_disjoint:
+        kind = "subject_disjoint"
+    elif item_disjoint:
+        kind = "item_disjoint"
+    else:
+        kind = "non_disjoint"
+    warnings: list[str] = []
+    if kind == "subject_disjoint":
+        warnings.append(
+            "Subject-disjoint but items are SHARED across train/test: the "
+            "per-item label (surprisal) structure can leak via memorization. "
+            "Use the dual-heldout protocol for the strict headline claim."
+        )
+    if kind == "item_disjoint" and has_subject:
+        warnings.append(
+            "Item-disjoint but subjects are SHARED across train/test: "
+            "per-subject neural signatures are seen at train time. Report a "
+            "subject-disjoint protocol alongside this for credible generalization."
+        )
+    if kind == "non_disjoint":
+        warnings.append("Neither item- nor subject-disjoint: results not credible.")
     return {
         "n_samples": int(len(meta)),
         "sample_counts_by_split": {
@@ -77,11 +141,15 @@ def compute_split_audit(meta: pd.DataFrame) -> dict:
             "train_test": int(len(sets["train"] & sets["test"])),
             "val_test": int(len(sets["val"] & sets["test"])),
         },
-        "item_disjoint": bool(
-            not (sets["train"] & sets["val"])
-            and not (sets["train"] & sets["test"])
-            and not (sets["val"] & sets["test"])
-        ),
+        "item_disjoint": item_disjoint,
+        "unique_subjects_by_split": {s: int(len(subj[s])) for s in splits},
+        "subject_overlap_counts": {
+            "train_test": int(len(subj["train"] & subj["test"])),
+            "val_test": int(len(subj["val"] & subj["test"])),
+        },
+        "subject_disjoint": subject_disjoint,
+        "protocol_kind": kind,
+        "warnings": warnings,
     }
 
 
@@ -137,6 +205,46 @@ def assign_dual_heldout_splits(
     out.loc[val_mask, "split"] = "val"
     out.loc[test_mask, "split"] = "test"
     out = out[out["split"].isin(["train", "val", "test"])].reset_index(drop=True)
+    return out
+
+
+def loso_test_subjects(meta: pd.DataFrame) -> list[str]:
+    """Ordered list of subjects to leave out, one per LOSO-CV fold."""
+    return sorted(str(s) for s in meta["subject"].unique())
+
+
+def carve_calibration_split(
+    meta: pd.DataFrame,
+    n_calib_items: int = 30,
+    seed: int = 2026,
+) -> pd.DataFrame:
+    """Carve a small, item-disjoint ``calib`` split out of the test subject's rows.
+
+    For subject-adaptive (FiLM/adapter) models under LOSO/dual-heldout we need a
+    handful of the held-out subject's trials to *estimate that subject's
+    embedding* -- but those calibration trials must never be scored. This moves
+    ``n_calib_items`` whole items (by ``item_id``) from ``split == "test"`` to a
+    new ``split == "calib"`` value, guaranteeing the calibration items are
+    disjoint from the remaining test items.
+
+    The calibration trials are EEG/eye only by contract: downstream code must
+    NOT read their ``surprisal``/``y_cogload`` labels (enforced in training,
+    asserted by tests). The split is deterministic given ``seed``.
+    """
+    if "item_id" not in meta.columns:
+        meta = add_item_ids(meta)
+    out = meta.copy()
+    test_mask = out["split"].to_numpy() == "test"
+    test_items = sorted(out.loc[test_mask, "item_id"].unique())
+    if len(test_items) <= n_calib_items:
+        raise RuntimeError(
+            f"Not enough test items ({len(test_items)}) to carve {n_calib_items} "
+            "calibration items while leaving a non-empty test split."
+        )
+    rng = np.random.default_rng(seed)
+    calib_items = set(rng.choice(test_items, size=n_calib_items, replace=False).tolist())
+    calib_mask = test_mask & out["item_id"].isin(calib_items).to_numpy()
+    out.loc[calib_mask, "split"] = "calib"
     return out
 
 
